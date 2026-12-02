@@ -1,51 +1,68 @@
-# 찬슬이와 Aslak의 재미있는 vocabulary quiz
+# Korean–Norwegian Vocabulary Quiz
 
-귀엽고 가벼운 한국어/노르웨이어 낱말퀴즈 PWA입니다. 개인 취미용 앱으로, 백엔드 없이 IndexedDB에 단어와 퀴즈 기록을 저장합니다.
+A lightweight, offline-first PWA for practicing Korean ↔ Norwegian vocabulary. It's a personal side project — built to help me and my partner quiz each other on vocabulary (hence the in-app title, "찬슬이와 Aslak의 재미있는 Vocabulary Quiz" 😄). No backend: words and quiz history are stored entirely in the browser via IndexedDB.
 
-## 기술 스택
+## Tech Stack
 
-- React
-- TypeScript
+- React + TypeScript
 - Vite
-- Web App Manifest + Service Worker
-- IndexedDB
-- Dexie.js
-- Mobile First UI
-- Vercel 배포 가능
+- Dexie.js (IndexedDB wrapper)
+- Web App Manifest + Service Worker (PWA)
+- Mobile-first UI
+- Deployable as a static site (e.g. Vercel)
 
-## 실행 방법
+## Getting Started
 
 ```bash
 npm install
 npm run dev
 ```
 
-빌드 확인:
+Production build:
 
 ```bash
 npm run build
 ```
 
-빌드 결과물은 `dist` 폴더에 생성됩니다. Vercel에서는 일반 Vite 프로젝트처럼 배포하면 됩니다.
+Output is written to `dist/`. Since this is a plain static Vite app with no server-side code, it deploys as-is to any static host (Vercel, Netlify, GitHub Pages, etc.).
 
-## 주요 기능
+## Features
 
-- 한국어 단어 출제, 노르웨이어 보기 4개
-- 노르웨이어 단어 출제, 한국어 보기 4개
-- 10문제 1세트
-- 보기 순서 랜덤
-- 중복 출제 방지
-- 점수 계산
-- 사용자 커스텀 단어 추가
-- 커스텀 단어 전용 서술형 입력 퀴즈
-- 오답 시 `Vis svaret` 클릭 전까지 정답 숨김
-- 오답 시 정답 표시 후 수동으로 다음 문제 이동
-- 결과 화면, 다시 시작, 초기 화면 이동
-- 첫 실행 시 쉬운 기본 단어 seed
-- IndexedDB 중복 저장 방지
-- PWA manifest, offline fallback, 앱 아이콘 포함
+- Multiple-choice quiz in both directions: Korean word → Norwegian answer, and Norwegian word → Korean answer
+- 10 questions per round, answer choices shuffled, no repeated questions within a round
+- Score tracking
+- Users can add their own custom words
+- A separate free-text quiz mode for custom words (type the answer instead of choosing it)
+- Wrong answers stay hidden until the user reveals them, then the user manually advances
+- Results screen with options to retry or return home
+- Default word set seeded on first run so the app is usable immediately
+- Duplicate-word protection in IndexedDB
+- Installable PWA with offline fallback and app icon
 
-## 폴더 구조
+## Architecture
+
+The UI never talks to the database directly — it always goes through a service layer:
+
+```text
+React UI
+  ↓
+Service
+  ↓
+Repository
+  ↓
+IndexedDB (Dexie)
+```
+
+This separation is intentional: if the app ever grows beyond local-only storage, the plan is to swap the Dexie-backed repository implementation for one that calls a REST API (e.g. Spring Boot + MariaDB), without touching the UI or service layers. Relevant files are marked with `TODO: future backend integration` comments.
+
+Words are tagged by `source` to distinguish where they came from:
+
+- `default` — words shipped with the app
+- `custom` — words a user added themselves
+
+The standard multiple-choice quiz only draws from `default` words; the custom quiz mode only draws from `custom` words.
+
+## Project Structure
 
 ```text
 src
@@ -62,55 +79,37 @@ src
 └─ utils
 ```
 
-## 아키텍처
-
-UI는 DB에 직접 접근하지 않습니다.
-
-```text
-React UI
-  ↓
-Service
-  ↓
-Repository
-  ↓
-IndexedDB / Dexie
-```
-
-추후 Spring Boot + MariaDB 백엔드로 확장할 때는 repository 계층의 Dexie 구현을 API 호출 구현으로 교체하는 방향을 의도했습니다. 관련 파일에 `TODO: future backend integration` 주석이 있습니다.
-
-기본 단어와 직접 추가한 단어는 `source` 필드로 구분합니다.
-
-- `default`: 앱에서 제공하는 기본 단어
-- `custom`: 사용자가 단어 추가 화면에서 저장한 단어
-
-일반 객관식 퀴즈는 `default` 단어를 사용하고, 커스텀 단어 퀴즈는 `custom` 단어만 사용합니다.
-
-## 데이터 모델
+## Data Model
 
 ### Word
 
-- id
-- korean
-- norwegian
-- category
-- level
-- source
-- createdAt
-- updatedAt
+| Field | Description |
+| --- | --- |
+| `id` | Primary key |
+| `korean` | Korean word |
+| `norwegian` | Norwegian word |
+| `category` | Word category |
+| `level` | Difficulty (`easy` \| `medium` \| `hard`) |
+| `source` | `default` \| `custom` |
+| `createdAt` / `updatedAt` | Timestamps |
 
 ### QuizHistory
 
-- id
-- score
-- language
-- playedAt
+| Field | Description |
+| --- | --- |
+| `id` | Primary key |
+| `score` | Score for the round |
+| `language` | Quiz direction (`korean` \| `norwegian`) |
+| `playedAt` | Timestamp |
 
 ### WrongAnswer
 
-- id
-- wordId
-- createdAt
+| Field | Description |
+| --- | --- |
+| `id` | Primary key |
+| `wordId` | Reference to the missed word |
+| `createdAt` | Timestamp |
 
-## PWA 아이콘
+## PWA Icon
 
-아이콘 원본은 `public/icons/app-icon.svg`에 있습니다. 흰 배경, 파란 말풍선, 한국어 `ㅎ`과 노르웨이어 `Å` 조합으로 앱 아이콘에서 잘 보이도록 단순하게 구성했습니다.
+The source icon lives at `public/icons/app-icon.svg` — a simple white background with a blue speech bubble combining the Korean consonant `ㅎ` and the Norwegian letter `Å`, designed to stay legible at small app-icon sizes.
